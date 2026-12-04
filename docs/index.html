@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self'; manifest-src 'self'">
+<title>Fotovel A4</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0a6c96">
+<script src="vendor/jspdf.umd.min.js"></script>
+<style>
+@font-face { font-family: "Familjen Grotesk"; font-weight: 500; src: url(fonts/familjen-grotesk-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Familjen Grotesk"; font-weight: 700; src: url(fonts/familjen-grotesk-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 400; src: url(fonts/instrument-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 500; src: url(fonts/instrument-sans-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 600; src: url(fonts/instrument-sans-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+/* Layout: werkbank links (instellingen), rechts het A4-vel als afdrukvoorbeeld met snijtekens; op telefoon gestapeld */
+:root {
+  --bg: #eceff3;
+  --panel: #ffffff;
+  --sheet: #ffffff;
+  --ink: #15202b;
+  --muted: #5a6777;
+  --line: #d2d9e1;
+  --accent: #0a6c96;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcecf4;
+  --mark: #c2185b;
+  --danger: #b3261e;
+  --display: "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --panel: #17202a; --sheet: #ffffff; --ink: #e5ebf1; --muted: #93a1b0;
+    --line: #2a3644; --accent: #52b6e2; --accent-ink: #061520; --accent-soft: #163447;
+    --mark: #f06292; --danger: #ff8a80; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --panel: #17202a; --sheet: #ffffff; --ink: #e5ebf1; --muted: #93a1b0;
+  --line: #2a3644; --accent: #52b6e2; --accent-ink: #061520; --accent-soft: #163447;
+  --mark: #f06292; --danger: #ff8a80; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.lede { color: var(--muted); margin: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.btn { font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 10px 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, .seg button:focus-visible, input:focus-visible + .knob, .rm:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:disabled { opacity: .55; cursor: progress; }
+.btn.ghost { border-color: transparent; color: var(--muted); padding-inline: 8px; }
+.btn.ghost:hover { color: var(--danger); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row .btn.grow { flex: 1 1 auto; }
+.count { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 3px; }
+.seg button { font: inherit; font-size: 14px; border: 0; background: transparent; color: var(--ink); padding: 8px 6px; border-radius: 6px; cursor: pointer; min-height: 38px; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+.slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.mm { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.knob { width: 40px; height: 24px; border-radius: 12px; background: var(--line); position: relative; flex: none; transition: background .15s; }
+.knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--panel); transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.toggle input:checked + .knob { background: var(--accent); }
+.toggle input:checked + .knob::after { transform: translateX(16px); }
+.spec { border-top: 1px dashed var(--line); padding-top: 14px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.spec dt { color: var(--muted); }
+.spec dd { margin: 0; text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.status { font-size: 13px; min-height: 1.5em; margin: 0; }
+.status.err { color: var(--danger); }
+.pages { display: flex; flex-direction: column; gap: 40px; align-items: center; min-width: 0; }
+.pagebox { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.pagehead { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.example { color: var(--mark); }
+.sheetwrap { position: relative; padding: 14px; }
+/* snijtekens rond het vel */
+.sheetwrap::before, .sheetwrap::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(var(--mark), var(--mark)) 0 14px / 10px 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 14px 0 / 1px 10px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) 100% 14px / 10px 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) calc(100% - 14px) 0 / 1px 10px no-repeat;
+}
+.sheetwrap::after { transform: scaleY(-1); }
+.sheet { position: relative; width: 100%; max-width: 100%; aspect-ratio: 210 / 297; background: var(--sheet); box-shadow: 0 1px 2px rgba(10,20,30,.12), 0 8px 28px rgba(10,20,30,.14); }
+.cell { position: absolute; overflow: hidden; background: #f3f5f7; }
+.cell canvas { display: block; width: 100%; height: 100%; }
+.cell.empty { background: repeating-linear-gradient(45deg, #f4f6f8 0 6px, #eceff2 6px 12px); outline: 1px dashed #c5ccd4; }
+.cell.framed { box-shadow: inset 0 0 0 1px #b4b4b4; }
+.rm { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(15,21,28,.72); color: #fff; font-size: 16px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.cell:hover .rm, .rm:focus-visible { opacity: 1; }
+@media (hover: none) { .rm { opacity: 1; width: 24px; height: 24px; font-size: 14px; } }
+.drop { outline: 2px dashed var(--accent); outline-offset: 6px; }
+@media (max-width: 820px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .panel { position: static; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+body { margin: 0; }
+#printArea { display: none; }
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  body { background: #fff; padding: 0; }
+  .wrap { display: none !important; }
+  #printArea { display: block; }
+  #printArea img { display: block; width: 210mm; height: 297mm; break-after: page; page-break-after: always; }
+  #printArea img:last-child { break-after: auto; page-break-after: auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Fotovel A4</h1>
+    <p class="lede">Kies je foto's, controleer het vel en druk af.</p>
+  </header>
+
+  <aside class="panel" aria-label="Instellingen">
+    <div class="group">
+      <span class="label">Foto's</span>
+      <div class="row">
+        <button class="btn primary grow" id="pick" type="button">Foto's kiezen</button>
+        <button class="btn ghost" id="clear" type="button">Wissen</button>
+      </div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+      <p class="hint" id="photoHint">Je ziet nu voorbeeldfoto's. Kies je eigen foto's om ze te vervangen. Slepen kan ook.</p>
+    </div>
+
+    <div class="group">
+      <span class="label">Aantal per vel</span>
+      <div class="seg" id="layout" role="group" aria-label="Aantal per vel">
+        <button type="button" data-v="2x2">4</button>
+        <button type="button" data-v="2x3">6</button>
+        <button type="button" data-v="2x4">8</button>
+        <button type="button" data-v="3x3">9</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="label">Foto in het vak</span>
+      <div class="seg" id="mode" role="group" aria-label="Foto in het vak">
+        <button type="button" data-v="fill">Vullen</button>
+        <button type="button" data-v="fit">Hele foto</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+    </div>
+
+    <div class="group">
+      <label class="slider" for="margin"><span>Marge rondom</span><span class="mm" id="marginOut"></span>
+        <input type="range" id="margin" min="0" max="20" step="1"></label>
+      <label class="slider" for="gap"><span>Ruimte tussen foto's</span><span class="mm" id="gapOut"></span>
+        <input type="range" id="gap" min="0" max="15" step="1"></label>
+    </div>
+
+    <div class="group">
+      <label class="toggle" for="rotate"><span>Automatisch draaien</span><input type="checkbox" id="rotate"><span class="knob"></span></label>
+      <label class="toggle" for="frame"><span>Kniplijntje om elke foto</span><input type="checkbox" id="frame"><span class="knob"></span></label>
+    </div>
+
+    <dl class="spec">
+      <dt>Formaat per foto</dt><dd id="cellSize"></dd>
+      <dt>Vellen</dt><dd id="pageCount"></dd>
+    </dl>
+
+    <div class="group">
+      <div class="row">
+        <button class="btn primary grow" id="print" type="button">Afdrukken</button>
+        <button class="btn" id="save" type="button">PDF opslaan</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <p class="hint">Kies in het printvenster <strong>A4</strong> en <strong>werkelijke grootte (100%)</strong>, niet "aanpassen aan pagina".</p>
+    </div>
+  </aside>
+
+  <main class="pages" id="pages" aria-label="Afdrukvoorbeeld"></main>
+</div>
+<div id="printArea" aria-hidden="true"></div>
+
+<script>
+(function () {
+  const A4 = { w: 210, h: 297 };
+  const MAX_SRC = 2400; // langste zijde van opgeslagen foto's
+  const $ = (id) => document.getElementById(id);
+
+  const defaults = { layout: "2x4", mode: "fill", margin: 10, gap: 5, rotate: true, frame: false };
+  let settings = { ...defaults };
+  try { const s = JSON.parse(localStorage.getItem("fotovel-settings") || "null"); if (s) settings = { ...defaults, ...s }; } catch (e) {}
+  const persist = () => { try { localStorage.setItem("fotovel-settings", JSON.stringify(settings)); } catch (e) {} };
+
+  let photos = []; // { name, src: canvas }
+  let isExample = true;
+
+  // ---------- voorbeeldfoto's ----------
+  function makeExample(i) {
+    const land = i % 3 !== 1;
+    const c = document.createElement("canvas");
+    c.width = land ? 1200 : 900; c.height = land ? 900 : 1200;
+    const g = c.getContext("2d");
+    const skies = [["#7fb8dc", "#e9f3f8"], ["#f2a65a", "#fbe3c4"], ["#5b7fb8", "#c9d8ef"], ["#8ccfc0", "#eaf7f3"], ["#c58fb8", "#f4e3ef"], ["#e4c35a", "#fbf2cf"], ["#6aa2c8", "#dcebf4"], ["#9bb86e", "#eef4e3"]];
+    const [a, b] = skies[i % skies.length];
+    let gr = g.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, a); gr.addColorStop(1, b);
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "rgba(255,255,255,.85)"; g.beginPath(); g.arc(c.width * 0.72, c.height * 0.28, c.width * 0.08, 0, 7); g.fill();
+    const hills = ["#3f6b4f", "#577f5c", "#2f5240"];
+    hills.forEach((col, k) => {
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, c.height);
+      for (let x = 0; x <= c.width; x += 20) g.lineTo(x, c.height * (0.62 + k * 0.1) + Math.sin(x / (140 + k * 40) + i + k) * 40);
+      g.lineTo(c.width, c.height); g.fill();
+    });
+    g.fillStyle = "rgba(255,255,255,.9)"; g.font = "600 56px sans-serif"; g.fillText("Voorbeeld " + (i + 1), 48, 96);
+    return { name: "voorbeeld-" + (i + 1), src: c };
+  }
+  photos = Array.from({ length: 8 }, (_, i) => makeExample(i));
+
+  // ---------- foto's inlezen ----------
+  async function loadFile(file) {
+    let bmp;
+    try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (e) {
+      bmp = await new Promise((res, rej) => {
+        const url = URL.createObjectURL(file); const im = new Image();
+        im.onload = () => { URL.revokeObjectURL(url); res(im); };
+        im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("onleesbaar")); };
+        im.src = url;
+      });
+    }
+    const w = bmp.width, h = bmp.height, s = Math.min(1, MAX_SRC / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    return { name: file.name, src: c };
+  }
+
+  async function addFiles(list) {
+    const files = [...list].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }));
+    if (!files.length) return;
+    setStatus("Foto's inlezen…");
+    const loaded = [], failed = [];
+    for (const f of files) { try { loaded.push(await loadFile(f)); } catch (e) { failed.push(f.name); } }
+    if (loaded.length) { if (isExample) photos = []; isExample = false; photos.push(...loaded); }
+    render();
+    if (failed.length) setStatus(failed.length + " foto('s) konden niet worden geopend: " + failed.join(", ") + ". HEIC-foto's werken alleen in Safari; zet ze anders eerst om naar JPG.", true);
+    else setStatus(loaded.length + " foto('s) toegevoegd.");
+  }
+
+  // ---------- indeling ----------
+  function geometry() {
+    const [cols, rows] = settings.layout.split("x").map(Number);
+    const m = settings.margin, g = settings.gap;
+    const cw = (A4.w - 2 * m - (cols - 1) * g) / cols;
+    const ch = (A4.h - 2 * m - (rows - 1) * g) / rows;
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) cells.push({ x: m + k * (cw + g), y: m + r * (ch + g), w: cw, h: ch });
+    return { cols, rows, per: cols * rows, cw, ch, cells };
+  }
+
+  function drawCell(ctx, src, W, H) {
+    ctx.save();
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    const rot = settings.rotate && src.width !== src.height && (src.width > src.height) !== (W > H);
+    const ew = rot ? src.height : src.width, eh = rot ? src.width : src.height;
+    const s = settings.mode === "fill" ? Math.max(W / ew, H / eh) : Math.min(W / ew, H / eh);
+    ctx.imageSmoothingQuality = "high";
+    ctx.translate(W / 2, H / 2);
+    if (rot) ctx.rotate(Math.PI / 2);
+    const iw = src.width * s, ih = src.height * s;
+    ctx.drawImage(src, -iw / 2, -ih / 2, iw, ih);
+    ctx.restore();
+  }
+
+  const fmt = (n) => n.toFixed(1).replace(".", ",");
+
+  // ---------- weergave ----------
+  function syncControls() {
+    document.querySelectorAll("#layout button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === settings.layout)));
+    document.querySelectorAll("#mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === settings.mode)));
+    $("modeHint").textContent = settings.mode === "fill" ? "Het vak wordt helemaal gevuld; randjes van de foto vallen weg." : "De hele foto blijft zichtbaar, met een witte rand waar nodig.";
+    $("margin").value = settings.margin; $("gap").value = settings.gap;
+    $("marginOut").textContent = settings.margin + " mm"; $("gapOut").textContent = settings.gap + " mm";
+    $("rotate").checked = settings.rotate; $("frame").checked = settings.frame;
+    $("photoHint").hidden = !isExample;
+    $("clear").hidden = isExample;
+  }
+
+  function render() {
+    syncControls();
+    const geo = geometry();
+    const nPages = Math.max(1, Math.ceil(photos.length / geo.per));
+    $("cellSize").textContent = fmt(geo.cw) + " × " + fmt(geo.ch) + " mm";
+    $("pageCount").textContent = nPages + (nPages === 1 ? " vel" : " vellen") + " · " + photos.length + " foto's";
+    const host = $("pages"); host.textContent = "";
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    for (let p = 0; p < nPages; p++) {
+      const box = document.createElement("section"); box.className = "pagebox";
+      const head = document.createElement("div"); head.className = "pagehead";
+      const l = document.createElement("span"); l.textContent = "Vel " + (p + 1) + " van " + nPages + " · A4 210 × 297 mm";
+      const r = document.createElement("span"); if (isExample) { r.className = "example"; r.textContent = "Voorbeeld"; }
+      head.append(l, r);
+      const wrap = document.createElement("div"); wrap.className = "sheetwrap";
+      const sheet = document.createElement("div"); sheet.className = "sheet";
+      wrap.append(sheet); box.append(head, wrap); host.append(box);
+      const sheetW = sheet.clientWidth || 500;
+      const pxPerMm = sheetW / A4.w;
+      geo.cells.forEach((c, i) => {
+        const idx = p * geo.per + i;
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.style.left = (c.x / A4.w * 100) + "%"; cell.style.top = (c.y / A4.h * 100) + "%";
+        cell.style.width = (c.w / A4.w * 100) + "%"; cell.style.height = (c.h / A4.h * 100) + "%";
+        const ph = photos[idx];
+        if (!ph) { cell.classList.add("empty"); sheet.append(cell); return; }
+        if (settings.frame) cell.classList.add("framed");
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(c.w * pxPerMm * dpr)); cv.height = Math.max(1, Math.round(c.h * pxPerMm * dpr));
+        drawCell(cv.getContext("2d"), ph.src, cv.width, cv.height);
+        cv.setAttribute("role", "img"); cv.setAttribute("aria-label", ph.name);
+        cell.append(cv);
+        if (!isExample) {
+          const rm = document.createElement("button"); rm.className = "rm"; rm.type = "button";
+          rm.textContent = "×"; rm.setAttribute("aria-label", ph.name + " verwijderen");
+          rm.addEventListener("click", () => { photos.splice(idx, 1); if (!photos.length) resetExamples(); render(); });
+          cell.append(rm);
+        }
+        sheet.append(cell);
+      });
+    }
+  }
+
+  function resetExamples() { photos = Array.from({ length: 8 }, (_, i) => makeExample(i)); isExample = true; }
+
+  function setStatus(msg, err) { const s = $("status"); s.textContent = msg || ""; s.classList.toggle("err", !!err); }
+
+  // ---------- afdrukken ----------
+  const desktop = window.fotovel || null; // brug naar Windows (preload.js)
+
+  function renderSheet(p, geo, pxmm) {
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(A4.w * pxmm); cv.height = Math.round(A4.h * pxmm);
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    geo.cells.forEach((c, i) => {
+      const ph = photos[p * geo.per + i]; if (!ph) return;
+      const x = Math.round(c.x * pxmm), y = Math.round(c.y * pxmm);
+      const w = Math.round(c.w * pxmm), h = Math.round(c.h * pxmm);
+      ctx.save(); ctx.translate(x, y); drawCell(ctx, ph.src, w, h); ctx.restore();
+      if (settings.frame) { ctx.strokeStyle = "#b4b4b4"; ctx.lineWidth = Math.max(1, 0.2 * pxmm); ctx.strokeRect(x, y, w, h); }
+    });
+    return cv;
+  }
+
+  async function printSheets() {
+    const btn = $("print"); btn.disabled = true; setStatus("Afdruk voorbereiden…");
+    const area = $("printArea"); area.textContent = "";
+    try {
+      const geo = geometry();
+      const nPages = Math.ceil(photos.length / geo.per);
+      const pxmm = 300 / 25.4;
+      const loads = [];
+      for (let p = 0; p < nPages; p++) {
+        const img = new Image();
+        loads.push(new Promise((r) => { img.onload = r; img.onerror = r; }));
+        img.src = renderSheet(p, geo, pxmm).toDataURL("image/jpeg", 0.93);
+        area.append(img);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      await Promise.all(loads);
+      setStatus("Printvenster geopend.");
+      if (desktop && desktop.print) {
+        const res = await desktop.print();
+        if (res && res.ok) setStatus("Naar de printer gestuurd.");
+        else if (res && res.reason && res.reason !== "cancelled") setStatus("Afdrukken lukte niet: " + res.reason, true);
+        else setStatus("Afdrukken geannuleerd.");
+      } else {
+        window.print();
+        setStatus("");
+      }
+    } catch (e) {
+      setStatus("Er ging iets mis bij het afdrukken: " + (e && e.message ? e.message : e), true);
+    } finally { area.textContent = ""; btn.disabled = false; }
+  }
+
+  // ---------- PDF ----------
+  async function savePdf() {
+    if (!window.jspdf) { setStatus("De PDF-bouwer kon niet laden. Start het programma opnieuw.", true); return; }
+    const btn = $("save"); btn.disabled = true; setStatus("PDF maken…");
+    try {
+      const geo = geometry();
+      const doc = new window.jspdf.jsPDF({ orientation: "p", unit: "mm", format: "a4", compress: true });
+      const nPages = Math.ceil(photos.length / geo.per);
+      const DPI = 300, pxmm = DPI / 25.4;
+      const cv = document.createElement("canvas"); const ctx = cv.getContext("2d");
+      for (let p = 0; p < nPages; p++) {
+        if (p > 0) doc.addPage("a4", "p");
+        geo.cells.forEach((c, i) => {
+          const ph = photos[p * geo.per + i]; if (!ph) return;
+          cv.width = Math.round(c.w * pxmm); cv.height = Math.round(c.h * pxmm);
+          drawCell(ctx, ph.src, cv.width, cv.height);
+          doc.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", c.x, c.y, c.w, c.h, undefined, "FAST");
+          if (settings.frame) { doc.setDrawColor(180); doc.setLineWidth(0.2); doc.rect(c.x, c.y, c.w, c.h); }
+        });
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      const name = isExample ? "fotovel-voorbeeld.pdf" : "fotovel-a4.pdf";
+      if (desktop && desktop.savePdf) {
+        const res = await desktop.savePdf(doc.output("arraybuffer"), name);
+        if (res && res.ok) setStatus("PDF opgeslagen in " + res.path);
+        else if (res && res.reason) setStatus("Opslaan lukte niet: " + res.reason, true);
+        else setStatus("Opslaan geannuleerd.");
+      } else {
+        const url = URL.createObjectURL(doc.output("blob"));
+        const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        setStatus("PDF opgeslagen.");
+      }
+    } catch (e) {
+      setStatus("Er ging iets mis bij het maken van de PDF: " + (e && e.message ? e.message : e), true);
+    } finally { btn.disabled = false; }
+  }
+
+  // ---------- events ----------
+  $("pick").addEventListener("click", () => $("file").click());
+  $("file").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
+  $("clear").addEventListener("click", () => { resetExamples(); setStatus(""); render(); });
+  $("layout").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; settings.layout = b.dataset.v; persist(); render(); });
+  $("mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; settings.mode = b.dataset.v; persist(); render(); });
+  $("margin").addEventListener("input", (e) => { settings.margin = +e.target.value; persist(); render(); });
+  $("gap").addEventListener("input", (e) => { settings.gap = +e.target.value; persist(); render(); });
+  $("rotate").addEventListener("change", (e) => { settings.rotate = e.target.checked; persist(); render(); });
+  $("frame").addEventListener("change", (e) => { settings.frame = e.target.checked; persist(); render(); });
+  $("save").addEventListener("click", savePdf);
+  $("print").addEventListener("click", printSheets);
+
+  const pagesEl = $("pages");
+  ["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); pagesEl.classList.add("drop"); }));
+  ["dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === "drop" || !e.relatedTarget) pagesEl.classList.remove("drop"); }));
+  document.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+
+  render();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>

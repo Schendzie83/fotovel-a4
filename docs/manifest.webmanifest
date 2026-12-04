@@ -1,0 +1,16 @@
+{
+  "name": "Fotovel A4",
+  "short_name": "Fotovel",
+  "description": "Foto's gelijk verdeeld op A4 zetten en afdrukken",
+  "lang": "nl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eceff3",
+  "theme_color": "#0a6c96",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
