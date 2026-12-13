@@ -1,5 +1,5 @@
 // Fotovel A4 - offline beschikbaar maken
-const CACHE = "fotovel-v1";
+const CACHE = "fotovel-v2";
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png",
   "vendor/jspdf.umd.min.js",
